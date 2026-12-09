@@ -299,24 +299,25 @@ if (showPreview) {
 }
 
 static void drawPieces(void)
+static void drawPieces(void)
 {
     for (int i = 0; i < PIECE_COUNT; i++) {
         float slotX = 13 + i * 103;
 
         if (i == selectedPiece)
-            drawRect(slotX - 5, 207, 94, 29, COLOR_SELECTED);
+            drawRect(slotX - 5, 194, 94, 43, COLOR_SELECTED);
 
-       if (pieces[i].count == 0 ||
-    (dragging && i == selectedPiece))
-    continue;
+        if (pieces[i].count == 0 ||
+            (dragging && i == selectedPiece))
+            continue;
 
         Piece *p = &pieces[i];
 
         for (int j = 0; j < p->count; j++) {
-            float px = slotX + p->x[j] * 9;
-            float py = 216 + p->y[j] * 9;
+            float px = slotX + p->x[j] * 13;
+            float py = 199 + p->y[j] * 13;
 
-            drawRect(px, py, 7, 7, COLOR_BLOCK);
+            drawRect(px, py, 11, 11, COLOR_BLOCK);
         }
     }
 }
@@ -393,11 +394,11 @@ if (!gameOver && (kDown & KEY_TOUCH)) {
             int slotX = 13 + i * 103;
 
             for (int j = 0; j < pieces[i].count; j++) {
-                int bx = slotX + pieces[i].x[j] * 9;
-                int by = 216 + pieces[i].y[j] * 9;
+                int bx = slotX + pieces[i].x[j] * 13;
+int by = 199 + pieces[i].y[j] * 13;
 
-                if (touch.px >= bx && touch.px < bx + 7 &&
-                    touch.py >= by && touch.py < by + 7) {
+if (touch.px >= bx && touch.px < bx + 11 &&
+    touch.py >= by && touch.py < by + 11) {
 
                     selectedPiece = i;
 
