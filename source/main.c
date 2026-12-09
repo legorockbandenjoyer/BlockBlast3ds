@@ -385,31 +385,38 @@ if (!gameOver && (kDown & KEY_TOUCH)) {
     bool foundPiece = false;
 
     // Check whether a piece was touched.
-    if (touch.py >= 207) {
-        for (int i = 0; i < PIECE_COUNT; i++) {
-            if (pieces[i].count == 0)
-                continue;
+if (touch.py >= 194) {
+    for (int i = 0; i < PIECE_COUNT; i++) {
+        if (pieces[i].count == 0)
+            continue;
 
-            int slotX = 13 + i * 103;
+        int slotX = 13 + i * 103;
 
-            for (int j = 0; j < pieces[i].count; j++) {
-                int bx = slotX + pieces[i].x[j] * 13;
-int by = 199 + pieces[i].y[j] * 13;
+        for (int j = 0; j < pieces[i].count; j++) {
+            int bx = slotX + pieces[i].x[j] * 13;
+            int by = 199 + pieces[i].y[j] * 13;
 
-if (touch.px >= bx && touch.px < bx + 11 &&
-    touch.py >= by && touch.py < by + 11) {
+            if (touch.px >= bx && touch.px < bx + 11 &&
+                touch.py >= by && touch.py < by + 11) {
 
-                    selectedPiece = i;
+                selectedPiece = i;
+                dragAnchorX = pieces[i].x[j];
+                dragAnchorY = pieces[i].y[j];
 
-                    dragAnchorX = pieces[i].x[j];
-                    dragAnchorY = pieces[i].y[j];
+                dragTouchX = touch.px;
+                dragTouchY = touch.py;
 
-                    dragging = true;
-                    dragOverBoard = false;
-                    foundPiece = true;
-                    break;
-                }
+                dragging = true;
+                dragOverBoard = false;
+                foundPiece = true;
+                break;
             }
+        }
+
+        if (foundPiece)
+            break;
+    }
+}
 
             if (foundPiece)
                 break;
