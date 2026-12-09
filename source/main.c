@@ -194,6 +194,7 @@ void placePiece(void)
 
 void drawGame(void)
 {
+    consoleClear();
     printf("          BLOCK BLAST 3DS\n");
     printf("================================\n");
 
