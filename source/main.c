@@ -50,6 +50,15 @@ static C2D_TextBuf textBuffer;
 static int placeAnim[BOARD_SIZE][BOARD_SIZE] = {0};
 static int clearAnim[BOARD_SIZE][BOARD_SIZE] = {0};
 static int scoreAnim = 0;
+typedef enum {
+    MENU_MAIN,
+    MENU_HOW_TO,
+    MENU_SETTINGS,
+    MENU_GAME
+} Screen;
+
+static Screen currentScreen = MENU_MAIN;
+static int menuSelection = 0;
 #define COLOR_BG       C2D_Color32(17, 23, 38, 255)
 #define COLOR_GRID     C2D_Color32(42, 53, 73, 255)
 #define COLOR_BLOCK    C2D_Color32(65, 185, 220, 255)
@@ -400,6 +409,64 @@ drawText(scoreText, 10, 22,
     drawText("D-PAD: MOVE   L/R: SELECT   A: PLACE",
              9, 238, 0.25f, COLOR_MUTED);
 }
+static void drawMenu(C3D_RenderTarget *top,
+                     C3D_RenderTarget *bottom)
+{
+    // TOP SCREEN
+    C2D_TextBufClear(textBuffer);
+    C2D_TargetClear(top, COLOR_BG);
+    C2D_SceneBegin(top);
+
+    // Decorative background blocks
+    drawRect(25, 35, 35, 35, getPieceColor(0));
+    drawRect(340, 45, 30, 30, getPieceColor(1));
+    drawRect(65, 155, 25, 25, getPieceColor(2));
+    drawRect(300, 165, 40, 40, getPieceColor(3));
+    drawRect(180, 25, 25, 25, getPieceColor(4));
+
+    // Main title
+    drawText("BLOCK", 105, 75, 1.0f, COLOR_TEXT);
+    drawText("BLAST", 105, 115, 1.0f, COLOR_TEXT);
+
+    drawText("THE BLOCK PUZZLE GAME",
+             105, 175, 0.35f, COLOR_MUTED);
+
+    char bestText[40];
+    snprintf(bestText, sizeof(bestText),
+             "BEST SCORE: %d", bestScore);
+
+    drawText(bestText, 125, 205, 0.35f, COLOR_TEXT);
+
+    // BOTTOM SCREEN
+    C2D_TextBufClear(textBuffer);
+    C2D_TargetClear(bottom, COLOR_BG);
+    C2D_SceneBegin(bottom);
+
+    drawText("MAIN MENU", 105, 15, 0.55f, COLOR_TEXT);
+
+    const char *options[] = {
+        "PLAY",
+        "HOW TO PLAY",
+        "SETTINGS"
+    };
+
+    for (int i = 0; i < 3; i++) {
+        float y = 65 + i * 52;
+
+        if (i == menuSelection) {
+            drawRect(45, y - 5, 230, 38,
+                     COLOR_SELECTED);
+        }
+
+        drawText(options[i], 90, y + 5,
+                 0.45f,
+                 i == menuSelection
+                 ? COLOR_CURSOR : COLOR_TEXT);
+    }
+
+    drawText("D-PAD: SELECT     A: CONFIRM",
+             35, 225, 0.28f, COLOR_MUTED);
+}
 static void updateAnimations(void)
 {
     for (int y = 0; y < BOARD_SIZE; y++) {
@@ -426,9 +493,11 @@ int main(void)
     C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
     C2D_Prepare();
 
-    C3D_RenderTarget *bottom =
-        C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
+    C3D_RenderTarget *top =
+    C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
 
+C3D_RenderTarget *bottom =
+    C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
     textBuffer = C2D_TextBufNew(1024);
 
     restartGame();
@@ -437,7 +506,88 @@ int main(void)
         hidScanInput();
 
         u32 kDown = hidKeysDown();
+// MENU MODE
+if (currentScreen != MENU_GAME) {
 
+    if (currentScreen == MENU_MAIN) {
+
+        if (kDown & KEY_DUP) {
+            menuSelection--;
+
+            if (menuSelection < 0)
+                menuSelection = 2;
+        }
+
+        if (kDown & KEY_DDOWN) {
+            menuSelection++;
+
+            if (menuSelection > 2)
+                menuSelection = 0;
+        }
+
+        if (kDown & KEY_A) {
+            if (menuSelection == 0) {
+                restartGame();
+                currentScreen = MENU_GAME;
+            }
+            else if (menuSelection == 1) {
+                currentScreen = MENU_HOW_TO;
+            }
+            else if (menuSelection == 2) {
+                currentScreen = MENU_SETTINGS;
+            }
+        }
+    }
+    else {
+        if (kDown & KEY_B) {
+            currentScreen = MENU_MAIN;
+        }
+    }
+
+    updateAnimations();
+
+    C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+
+    if (currentScreen == MENU_MAIN) {
+        drawMenu(top, bottom);
+    }
+    else {
+        C2D_TextBufClear(textBuffer);
+        C2D_TargetClear(top, COLOR_BG);
+        C2D_SceneBegin(top);
+
+        drawText(
+            currentScreen == MENU_HOW_TO
+                ? "HOW TO PLAY"
+                : "SETTINGS",
+            80, 90, 0.65f, COLOR_TEXT
+        );
+
+        C2D_TextBufClear(textBuffer);
+        C2D_TargetClear(bottom, COLOR_BG);
+        C2D_SceneBegin(bottom);
+
+        if (currentScreen == MENU_HOW_TO) {
+            drawText("D-PAD: MOVE", 65, 65,
+                     0.4f, COLOR_TEXT);
+            drawText("L/R: SELECT PIECE", 65, 95,
+                     0.4f, COLOR_TEXT);
+            drawText("A: PLACE BLOCK", 65, 125,
+                     0.4f, COLOR_TEXT);
+            drawText("B: BACK", 65, 180,
+                     0.4f, COLOR_MUTED);
+        }
+        else {
+            drawText("MORE OPTIONS COMING SOON",
+                     35, 110, 0.35f, COLOR_MUTED);
+            drawText("B: BACK", 110, 180,
+                     0.4f, COLOR_TEXT);
+        }
+    }
+
+    C3D_FrameEnd(0);
+    continue;
+}
         // Begin dragging or tap-to-place.
         if (!gameOver && (kDown & KEY_TOUCH)) {
             touchPosition touch;
