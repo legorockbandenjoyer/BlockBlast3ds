@@ -108,7 +108,15 @@ static void drawText(const char *str, float x, float y,
                  x, y, 0.5f, scale, scale, color);
 }
 
+
 static void drawRect(float x, float y, float w, float h, u32 color)
+{
+    C2D_DrawRectangle(
+        x, y, 0.4f, w, h,
+        color, color, color, color
+    );
+}
+
 static void drawBlock(float x, float y,
                       float w, float h, u32 color)
 {
@@ -130,12 +138,8 @@ static void drawBlock(float x, float y,
     // Bottom shadow
     drawRect(x + 1, y + h - 3, w - 2, 2,
              C2D_Color32(0, 0, 0, 65));
-{
-    C2D_DrawRectangle(
-        x, y, 0.4f, w, h,
-        color, color, color, color
-    );
 }
+
 
 static void generatePieces(void)
 {
