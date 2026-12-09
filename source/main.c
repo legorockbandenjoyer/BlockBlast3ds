@@ -34,7 +34,14 @@ static int selectedPiece = 0;
 static int score = 0;
 static int bestScore = 0;
 static bool gameOver = false;
+static bool dragging = false;
+static bool dragOverBoard = false;
 
+static int dragAnchorX = 0;
+static int dragAnchorY = 0;
+
+static int dragBoardX = 0;
+static int dragBoardY = 0;
 static C2D_TextBuf textBuffer;
 
 #define COLOR_BG       C2D_Color32(17, 23, 38, 255)
@@ -264,26 +271,31 @@ static void drawBoard(void)
         }
     }
 
-    // Preview the currently selected piece at the cursor.
-    if (!gameOver &&
-        selectedPiece >= 0 &&
-        selectedPiece < PIECE_COUNT &&
-        canPlace(selectedPiece, cursorX, cursorY)) {
+  // Preview the selected piece or dragged piece.
+int previewX = dragging ? dragBoardX : cursorX;
+int previewY = dragging ? dragBoardY : cursorY;
 
-        Piece *p = &pieces[selectedPiece];
+bool showPreview = !gameOver &&
+    (!dragging || dragOverBoard) &&
+    selectedPiece >= 0 &&
+    selectedPiece < PIECE_COUNT &&
+    canPlace(selectedPiece, previewX, previewY);
 
-        for (int i = 0; i < p->count; i++) {
-            int x = cursorX + p->x[i];
-            int y = cursorY + p->y[i];
+if (showPreview) {
+    Piece *p = &pieces[selectedPiece];
 
-            float px = BOARD_X + x * (CELL_SIZE + CELL_GAP);
-            float py = BOARD_Y + y * (CELL_SIZE + CELL_GAP);
+    for (int i = 0; i < p->count; i++) {
+        int x = previewX + p->x[i];
+        int y = previewY + p->y[i];
 
-            drawRect(px + 2, py + 2,
-                     CELL_SIZE - 4, CELL_SIZE - 4,
-                     COLOR_CURSOR);
-        }
+        float px = BOARD_X + x * (CELL_SIZE + CELL_GAP);
+        float py = BOARD_Y + y * (CELL_SIZE + CELL_GAP);
+
+        drawRect(px + 2, py + 2,
+                 CELL_SIZE - 4, CELL_SIZE - 4,
+                 COLOR_CURSOR);
     }
+}
 }
 
 static void drawPieces(void)
@@ -294,8 +306,9 @@ static void drawPieces(void)
         if (i == selectedPiece)
             drawRect(slotX - 5, 207, 94, 29, COLOR_SELECTED);
 
-        if (pieces[i].count == 0)
-            continue;
+       if (pieces[i].count == 0 ||
+    (dragging && i == selectedPiece))
+    continue;
 
         Piece *p = &pieces[i];
 
@@ -363,21 +376,96 @@ int main(void)
         hidScanInput();
 
         u32 kDown = hidKeysDown();
-        // Touchscreen controls
-if (kDown & KEY_TOUCH) {
+       
+// Begin dragging or tap-to-place
+if (!gameOver && (kDown & KEY_TOUCH)) {
     touchPosition touch;
     hidTouchRead(&touch);
 
-    // Tap the piece tray
-    if (touch.py >= 207) {
-        int tappedPiece = touch.px / 103;
+    bool foundPiece = false;
 
-        if (tappedPiece >= 0 && tappedPiece < PIECE_COUNT) {
-            if (pieces[tappedPiece].count > 0) {
-                selectedPiece = tappedPiece;
+    // Check whether a piece was touched.
+    if (touch.py >= 207) {
+        for (int i = 0; i < PIECE_COUNT; i++) {
+            if (pieces[i].count == 0)
+                continue;
+
+            int slotX = 13 + i * 103;
+
+            for (int j = 0; j < pieces[i].count; j++) {
+                int bx = slotX + pieces[i].x[j] * 9;
+                int by = 216 + pieces[i].y[j] * 9;
+
+                if (touch.px >= bx && touch.px < bx + 7 &&
+                    touch.py >= by && touch.py < by + 7) {
+
+                    selectedPiece = i;
+
+                    dragAnchorX = pieces[i].x[j];
+                    dragAnchorY = pieces[i].y[j];
+
+                    dragging = true;
+                    dragOverBoard = false;
+                    foundPiece = true;
+                    break;
+                }
             }
+
+            if (foundPiece)
+                break;
         }
     }
+
+    // Tapping the board still places the selected piece.
+    if (!foundPiece &&
+        touch.px >= BOARD_X &&
+        touch.px < BOARD_X + BOARD_SIZE * 19 &&
+        touch.py >= BOARD_Y &&
+        touch.py < BOARD_Y + BOARD_SIZE * 19) {
+
+        cursorX = (touch.px - BOARD_X) / 19;
+        cursorY = (touch.py - BOARD_Y) / 19;
+
+        placePiece();
+    }
+}
+
+// Update the dragged piece while the screen is held.
+u32 kHeld = hidKeysHeld();
+
+if (dragging && (kHeld & KEY_TOUCH)) {
+    touchPosition touch;
+    hidTouchRead(&touch);
+
+    if (touch.px >= BOARD_X &&
+        touch.px < BOARD_X + BOARD_SIZE * 19 &&
+        touch.py >= BOARD_Y &&
+        touch.py < BOARD_Y + BOARD_SIZE * 19) {
+
+        int fingerX = (touch.px - BOARD_X) / 19;
+        int fingerY = (touch.py - BOARD_Y) / 19;
+
+        dragBoardX = fingerX - dragAnchorX;
+        dragBoardY = fingerY - dragAnchorY;
+
+        dragOverBoard = true;
+    } else {
+        dragOverBoard = false;
+    }
+}
+
+// Place the piece when the finger is released.
+if (dragging && !(kHeld & KEY_TOUCH)) {
+    if (dragOverBoard) {
+        cursorX = dragBoardX;
+        cursorY = dragBoardY;
+        placePiece();
+    }
+
+    dragging = false;
+    dragOverBoard = false;
+}
+
 
     // Tap the game board
     else if (touch.px >= BOARD_X &&
