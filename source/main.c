@@ -320,10 +320,11 @@ int main(void)
                 placePiece();
         }
 
-        drawGame();
+       drawGame();
 
-        gfxFlushBuffers();
-        gspWaitForVBlank();
+gfxFlushBuffers();
+gfxSwapBuffers();
+gspWaitForVBlank();
     }
 
     gfxExit();
