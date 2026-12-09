@@ -363,7 +363,42 @@ int main(void)
         hidScanInput();
 
         u32 kDown = hidKeysDown();
+        // Touchscreen controls
+if (kDown & KEY_TOUCH) {
+    touchPosition touch;
+    hidTouchRead(&touch);
 
+    // Tap the piece tray
+    if (touch.py >= 207) {
+        int tappedPiece = touch.px / 103;
+
+        if (tappedPiece >= 0 && tappedPiece < PIECE_COUNT) {
+            if (pieces[tappedPiece].count > 0) {
+                selectedPiece = tappedPiece;
+            }
+        }
+    }
+
+    // Tap the game board
+    else if (touch.px >= BOARD_X &&
+             touch.px < BOARD_X + BOARD_SIZE * (CELL_SIZE + CELL_GAP) &&
+             touch.py >= BOARD_Y &&
+             touch.py < BOARD_Y + BOARD_SIZE * (CELL_SIZE + CELL_GAP)) {
+
+        int x = (touch.px - BOARD_X) / (CELL_SIZE + CELL_GAP);
+        int y = (touch.py - BOARD_Y) / (CELL_SIZE + CELL_GAP);
+
+        int cellX = (touch.px - BOARD_X) % (CELL_SIZE + CELL_GAP);
+        int cellY = (touch.py - BOARD_Y) % (CELL_SIZE + CELL_GAP);
+
+        // Ignore the gaps between board cells
+        if (cellX < CELL_SIZE && cellY < CELL_SIZE) {
+            cursorX = x;
+            cursorY = y;
+            placePiece();
+        }
+    }
+}
         if (kDown & KEY_START) {
             restartGame();
         }
