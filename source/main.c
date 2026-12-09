@@ -17,6 +17,7 @@ typedef struct {
     int count;
     int x[5];
     int y[5];
+    int color;
 } Piece;
 
 typedef struct {
@@ -25,7 +26,7 @@ typedef struct {
     int y[5];
 } Shape;
 
-static bool board[BOARD_SIZE][BOARD_SIZE];
+static int board[BOARD_SIZE][BOARD_SIZE];
 static Piece pieces[PIECE_COUNT];
 
 static int cursorX = 0;
@@ -54,7 +55,17 @@ static C2D_TextBuf textBuffer;
 #define COLOR_TEXT     C2D_Color32(245, 247, 255, 255)
 #define COLOR_MUTED    C2D_Color32(150, 165, 190, 255)
 #define COLOR_SELECTED C2D_Color32(48, 75, 105, 255)
-
+static u32 getPieceColor(int color)
+{
+    switch (color) {
+        case 0: return C2D_Color32(65, 185, 220, 255);  // Blue
+        case 1: return C2D_Color32(235, 85, 100, 255);  // Red
+        case 2: return C2D_Color32(100, 210, 125, 255); // Green
+        case 3: return C2D_Color32(180, 115, 235, 255);// Purple
+        case 4: return C2D_Color32(255, 185, 75, 255); // Orange
+        default: return COLOR_BLOCK;
+    }
+}
 static const Shape shapes[] = {
     {1, {0}, {0}},
     {2, {0, 1}, {0, 0}},
@@ -99,7 +110,7 @@ static void generatePieces(void)
         int index = rand() % SHAPE_COUNT;
 
         pieces[i].count = shapes[index].count;
-
+pieces[i].color = rand() % 5;
         for (int j = 0; j < pieces[i].count; j++) {
             pieces[i].x[j] = shapes[index].x[j];
             pieces[i].y[j] = shapes[index].y[j];
@@ -206,7 +217,7 @@ static void placePiece(void)
         int x = cursorX + p->x[i];
         int y = cursorY + p->y[i];
 
-        board[y][x] = true;
+    board[y][x] = p->color + 1;
     }
 
     score += p->count;
@@ -236,7 +247,7 @@ static void restartGame(void)
 {
     for (int y = 0; y < BOARD_SIZE; y++) {
         for (int x = 0; x < BOARD_SIZE; x++) {
-            board[y][x] = false;
+         board[y][x] = 0;
         }
     }
 
@@ -257,11 +268,11 @@ static void drawBoard(void)
 
             drawRect(px, py, CELL_SIZE, CELL_SIZE, COLOR_GRID);
 
-            if (board[y][x]) {
-                drawRect(px + 1, py + 1,
-                         CELL_SIZE - 2, CELL_SIZE - 2,
-                         COLOR_BLOCK);
-            }
+            if (board[y][x] > 0) {
+    drawRect(px + 1, py + 1,
+             CELL_SIZE - 2, CELL_SIZE - 2,
+             getPieceColor(board[y][x] - 1));
+}
 
             if (x == cursorX && y == cursorY) {
                 drawRect(px, py, CELL_SIZE, 2, COLOR_CURSOR);
@@ -296,7 +307,7 @@ if (showPreview) {
 
         drawRect(px + 2, py + 2,
                  CELL_SIZE - 4, CELL_SIZE - 4,
-                 COLOR_CURSOR);
+getPieceColor(p->color));
     }
 }
 }
@@ -319,7 +330,7 @@ static void drawPieces(void)
             float px = slotX + p->x[j] * 13;
             float py = 199 + p->y[j] * 13;
 
-            drawRect(px, py, 11, 11, COLOR_BLOCK);
+            drawRect(px, py, 11, 11, getPieceColor(p->color));
         }
     }
 }
