@@ -325,7 +325,6 @@ int main(void)
         drawGame();
 
         gfxFlushBuffers();
-        gfxSwapBuffers();
         gspWaitForVBlank();
     }
 
