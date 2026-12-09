@@ -42,6 +42,9 @@ static int dragAnchorY = 0;
 
 static int dragBoardX = 0;
 static int dragBoardY = 0;
+
+static int dragTouchX = 0;
+static int dragTouchY = 0;
 static C2D_TextBuf textBuffer;
 
 #define COLOR_BG       C2D_Color32(17, 23, 38, 255)
@@ -355,6 +358,7 @@ static void drawGame(void)
              9, 238, 0.25f, COLOR_MUTED);
 }
 
+
 int main(void)
 {
     srand((unsigned int)time(NULL));
@@ -376,105 +380,101 @@ int main(void)
         hidScanInput();
 
         u32 kDown = hidKeysDown();
-       
-// Begin dragging or tap-to-place
-if (!gameOver && (kDown & KEY_TOUCH)) {
-    touchPosition touch;
-    hidTouchRead(&touch);
 
-    bool foundPiece = false;
+        // Begin dragging or tap-to-place.
+        if (!gameOver && (kDown & KEY_TOUCH)) {
+            touchPosition touch;
+            hidTouchRead(&touch);
 
-    // Check whether a piece was touched.
-if (touch.py >= 194) {
-    for (int i = 0; i < PIECE_COUNT; i++) {
-        if (pieces[i].count == 0)
-            continue;
+            bool foundPiece = false;
 
-        int slotX = 13 + i * 103;
+            // Check whether a piece was touched.
+            if (touch.py >= 194) {
+                for (int i = 0; i < PIECE_COUNT; i++) {
+                    if (pieces[i].count == 0)
+                        continue;
 
-        for (int j = 0; j < pieces[i].count; j++) {
-            int bx = slotX + pieces[i].x[j] * 13;
-            int by = 199 + pieces[i].y[j] * 13;
+                    int slotX = 13 + i * 103;
 
-            if (touch.px >= bx && touch.px < bx + 11 &&
-                touch.py >= by && touch.py < by + 11) {
+                    for (int j = 0; j < pieces[i].count; j++) {
+                        int bx = slotX + pieces[i].x[j] * 13;
+                        int by = 199 + pieces[i].y[j] * 13;
 
-                selectedPiece = i;
-                dragAnchorX = pieces[i].x[j];
-                dragAnchorY = pieces[i].y[j];
+                        if (touch.px >= bx && touch.px < bx + 11 &&
+                            touch.py >= by && touch.py < by + 11) {
 
-                dragTouchX = touch.px;
-                dragTouchY = touch.py;
+                            selectedPiece = i;
+                            dragAnchorX = pieces[i].x[j];
+                            dragAnchorY = pieces[i].y[j];
 
-                dragging = true;
-                dragOverBoard = false;
-                foundPiece = true;
-                break;
+                            dragTouchX = touch.px;
+                            dragTouchY = touch.py;
+
+                            dragging = true;
+                            dragOverBoard = false;
+                            foundPiece = true;
+                            break;
+                        }
+                    }
+
+                    if (foundPiece)
+                        break;
+                }
+            }
+
+            // Tapping the board still places the selected piece.
+            if (!foundPiece &&
+                touch.px >= BOARD_X &&
+                touch.px < BOARD_X + BOARD_SIZE * 19 &&
+                touch.py >= BOARD_Y &&
+                touch.py < BOARD_Y + BOARD_SIZE * 19) {
+
+                cursorX = (touch.px - BOARD_X) / 19;
+                cursorY = (touch.py - BOARD_Y) / 19;
+
+                placePiece();
             }
         }
 
-        if (foundPiece)
-            break;
-    }
-}
+        // Update the dragged piece while the screen is held.
+        u32 kHeld = hidKeysHeld();
 
-            if (foundPiece)
-                break;
+        if (dragging && (kHeld & KEY_TOUCH)) {
+            touchPosition touch;
+            hidTouchRead(&touch);
+
+            dragTouchX = touch.px;
+            dragTouchY = touch.py;
+
+            if (touch.px >= BOARD_X &&
+                touch.px < BOARD_X + BOARD_SIZE * 19 &&
+                touch.py >= BOARD_Y &&
+                touch.py < BOARD_Y + BOARD_SIZE * 19) {
+
+                int fingerX = (touch.px - BOARD_X) / 19;
+                int fingerY = (touch.py - BOARD_Y) / 19;
+
+                dragBoardX = fingerX - dragAnchorX;
+                dragBoardY = fingerY - dragAnchorY;
+
+                dragOverBoard = true;
+            } else {
+                dragOverBoard = false;
+            }
         }
-    }
 
-    // Tapping the board still places the selected piece.
-    if (!foundPiece &&
-        touch.px >= BOARD_X &&
-        touch.px < BOARD_X + BOARD_SIZE * 19 &&
-        touch.py >= BOARD_Y &&
-        touch.py < BOARD_Y + BOARD_SIZE * 19) {
+        // Place the piece when the finger is released.
+        if (dragging && !(kHeld & KEY_TOUCH)) {
+            if (dragOverBoard) {
+                cursorX = dragBoardX;
+                cursorY = dragBoardY;
+                placePiece();
+            }
 
-        cursorX = (touch.px - BOARD_X) / 19;
-        cursorY = (touch.py - BOARD_Y) / 19;
+            dragging = false;
+            dragOverBoard = false;
+        }
 
-        placePiece();
-    }
-}
-
-// Update the dragged piece while the screen is held.
-u32 kHeld = hidKeysHeld();
-
-if (dragging && (kHeld & KEY_TOUCH)) {
-    touchPosition touch;
-    hidTouchRead(&touch);
-
-    if (touch.px >= BOARD_X &&
-        touch.px < BOARD_X + BOARD_SIZE * 19 &&
-        touch.py >= BOARD_Y &&
-        touch.py < BOARD_Y + BOARD_SIZE * 19) {
-
-        int fingerX = (touch.px - BOARD_X) / 19;
-        int fingerY = (touch.py - BOARD_Y) / 19;
-
-        dragBoardX = fingerX - dragAnchorX;
-        dragBoardY = fingerY - dragAnchorY;
-
-        dragOverBoard = true;
-    } else {
-        dragOverBoard = false;
-    }
-}
-
-// Place the piece when the finger is released.
-if (dragging && !(kHeld & KEY_TOUCH)) {
-    if (dragOverBoard) {
-        cursorX = dragBoardX;
-        cursorY = dragBoardY;
-        placePiece();
-    }
-
-    dragging = false;
-    dragOverBoard = false;
-}
-
-
-   
         if (kDown & KEY_START) {
             restartGame();
         }
@@ -527,7 +527,6 @@ if (dragging && !(kHeld & KEY_TOUCH)) {
         C2D_TargetClear(bottom, COLOR_BG);
         C2D_SceneBegin(bottom);
 
-        // drawGame uses the bottom-screen target.
         drawGame();
 
         C3D_FrameEnd(0);
