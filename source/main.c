@@ -1,5 +1,6 @@
 
 #include <3ds.h>
+#include <citro2d.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
@@ -7,60 +8,110 @@
 
 #define BOARD_SIZE 8
 #define PIECE_COUNT 3
-#define MAX_CELLS 5
+#define CELL_SIZE 17
+#define CELL_GAP 2
+#define BOARD_X 85
+#define BOARD_Y 40
 
 typedef struct {
     int count;
-    int x[MAX_CELLS];
-    int y[MAX_CELLS];
-    const char *name;
+    int x[5];
+    int y[5];
 } Piece;
 
-int board[BOARD_SIZE][BOARD_SIZE] = {0};
+typedef struct {
+    int count;
+    int x[5];
+    int y[5];
+} Shape;
 
-Piece pieces[PIECE_COUNT];
+static bool board[BOARD_SIZE][BOARD_SIZE];
+static Piece pieces[PIECE_COUNT];
 
-int cursorX = 0;
-int cursorY = 0;
-int selectedPiece = 0;
+static int cursorX = 0;
+static int cursorY = 0;
+static int selectedPiece = 0;
+static int score = 0;
+static int bestScore = 0;
+static bool gameOver = false;
 
-int score = 0;
-int bestScore = 0;
+static C2D_TextBuf textBuffer;
 
-bool gameOver = false;
+static const u32 COLOR_BG = C2D_Color32(17, 23, 38, 255);
+static const u32 COLOR_GRID = C2D_Color32(42, 53, 73, 255);
+static const u32 COLOR_BLOCK = C2D_Color32(65, 185, 220, 255);
+static const u32 COLOR_CURSOR = C2D_Color32(255, 220, 95, 255);
+static const u32 COLOR_TEXT = C2D_Color32(245, 247, 255, 255);
+static const u32 COLOR_MUTED = C2D_Color32(150, 165, 190, 255);
+static const u32 COLOR_SELECTED = C2D_Color32(48, 75, 105, 255);
 
-Piece shapes[] = {
-    {1, {0}, {0}, "Single"},
-    {2, {0, 1}, {0, 0}, "Line 2"},
-    {2, {0, 0}, {0, 1}, "Line 2"},
-    {3, {0, 1, 2}, {0, 0, 0}, "Line 3"},
-    {3, {0, 0, 0}, {0, 1, 2}, "Line 3"},
-    {3, {0, 0, 1}, {0, 1, 1}, "Corner"},
-    {3, {0, 1, 1}, {0, 0, 1}, "Corner"},
-    {4, {0, 1, 0, 1}, {0, 0, 1, 1}, "Square"},
-    {4, {0, 0, 1, 2}, {0, 1, 1, 1}, "T Shape"},
-    {5, {0, 1, 2, 3, 4}, {0, 0, 0, 0, 0}, "Line 5"},
-    {5, {0, 0, 0, 0, 0}, {0, 1, 2, 3, 4}, "Line 5"}
+static const Shape shapes[] = {
+    {1, {0}, {0}},
+    {2, {0, 1}, {0, 0}},
+    {2, {0, 0}, {0, 1}},
+    {3, {0, 1, 2}, {0, 0, 0}},
+    {3, {0, 0, 0}, {0, 1, 2}},
+    {3, {0, 0, 1}, {0, 1, 1}},
+    {3, {0, 1, 1}, {0, 0, 1}},
+    {3, {0, 1, 2}, {0, 0, 1}},
+    {3, {0, 1, 2}, {1, 1, 0}},
+    {4, {0, 1, 0, 1}, {0, 0, 1, 1}},
+    {4, {0, 0, 0, 1}, {0, 1, 2, 2}},
+    {4, {0, 1, 2, 1}, {0, 0, 0, 1}},
+    {4, {0, 1, 2, 3}, {0, 0, 0, 0}},
+    {4, {0, 0, 0, 0}, {0, 1, 2, 3}},
+    {5, {0, 1, 2, 3, 4}, {0, 0, 0, 0, 0}},
+    {5, {0, 0, 0, 0, 0}, {0, 1, 2, 3, 4}}
 };
 
 #define SHAPE_COUNT (sizeof(shapes) / sizeof(shapes[0]))
 
-void generatePieces(void)
+static void drawText(const char *str, float x, float y,
+                     float scale, u32 color)
 {
-    for (int i = 0; i < PIECE_COUNT; i++)
-    {
-        pieces[i] = shapes[rand() % SHAPE_COUNT];
+    C2D_Text text;
+    C2D_TextParse(&text, textBuffer, str);
+    C2D_DrawText(&text, C2D_WithColor,
+                 x, y, 0.5f, scale, scale, color);
+}
+
+static void drawRect(float x, float y, float w, float h, u32 color)
+{
+    C2D_DrawRectangle(
+        x, y, 0.4f, w, h,
+        color, color, color, color
+    );
+}
+
+static void generatePieces(void)
+{
+    for (int i = 0; i < PIECE_COUNT; i++) {
+        int index = rand() % SHAPE_COUNT;
+
+        pieces[i].count = shapes[index].count;
+
+        for (int j = 0; j < pieces[i].count; j++) {
+            pieces[i].x[j] = shapes[index].x[j];
+            pieces[i].y[j] = shapes[index].y[j];
+        }
     }
 
     selectedPiece = 0;
 }
 
-bool canPlace(Piece *piece, int px, int py)
+static bool canPlace(int pieceIndex, int bx, int by)
 {
-    for (int i = 0; i < piece->count; i++)
-    {
-        int x = px + piece->x[i];
-        int y = py + piece->y[i];
+    if (pieceIndex < 0 || pieceIndex >= PIECE_COUNT)
+        return false;
+
+    Piece *p = &pieces[pieceIndex];
+
+    if (p->count == 0)
+        return false;
+
+    for (int i = 0; i < p->count; i++) {
+        int x = bx + p->x[i];
+        int y = by + p->y[i];
 
         if (x < 0 || x >= BOARD_SIZE ||
             y < 0 || y >= BOARD_SIZE)
@@ -73,15 +124,15 @@ bool canPlace(Piece *piece, int px, int py)
     return true;
 }
 
-bool hasMoves(void)
+static bool hasMoves(void)
 {
-    for (int p = 0; p < PIECE_COUNT; p++)
-    {
-        for (int y = 0; y < BOARD_SIZE; y++)
-        {
-            for (int x = 0; x < BOARD_SIZE; x++)
-            {
-                if (canPlace(&pieces[p], x, y))
+    for (int p = 0; p < PIECE_COUNT; p++) {
+        if (pieces[p].count == 0)
+            continue;
+
+        for (int y = 0; y < BOARD_SIZE; y++) {
+            for (int x = 0; x < BOARD_SIZE; x++) {
+                if (canPlace(p, x, y))
                     return true;
             }
         }
@@ -90,184 +141,93 @@ bool hasMoves(void)
     return false;
 }
 
-void clearLines(void)
+static int clearLines(void)
 {
-    bool clearRows[BOARD_SIZE] = {false};
-    bool clearCols[BOARD_SIZE] = {false};
-
+    bool fullRows[BOARD_SIZE] = {false};
+    bool fullCols[BOARD_SIZE] = {false};
     int cleared = 0;
 
-    for (int y = 0; y < BOARD_SIZE; y++)
-    {
-        bool full = true;
+    for (int y = 0; y < BOARD_SIZE; y++) {
+        fullRows[y] = true;
 
-        for (int x = 0; x < BOARD_SIZE; x++)
-        {
+        for (int x = 0; x < BOARD_SIZE; x++) {
             if (!board[y][x])
-                full = false;
+                fullRows[y] = false;
         }
 
-        clearRows[y] = full;
+        if (fullRows[y])
+            cleared++;
     }
 
-    for (int x = 0; x < BOARD_SIZE; x++)
-    {
-        bool full = true;
+    for (int x = 0; x < BOARD_SIZE; x++) {
+        fullCols[x] = true;
 
-        for (int y = 0; y < BOARD_SIZE; y++)
-        {
+        for (int y = 0; y < BOARD_SIZE; y++) {
             if (!board[y][x])
-                full = false;
+                fullCols[x] = false;
         }
 
-        clearCols[x] = full;
-    }
-
-    for (int y = 0; y < BOARD_SIZE; y++)
-    {
-        if (clearRows[y])
-        {
+        if (fullCols[x])
             cleared++;
+    }
 
-            for (int x = 0; x < BOARD_SIZE; x++)
-                board[y][x] = 0;
+    for (int y = 0; y < BOARD_SIZE; y++) {
+        for (int x = 0; x < BOARD_SIZE; x++) {
+            if (fullRows[y] || fullCols[x])
+                board[y][x] = false;
         }
     }
 
-    for (int x = 0; x < BOARD_SIZE; x++)
-    {
-        if (clearCols[x])
-        {
-            cleared++;
+    return cleared;
+}
 
-            for (int y = 0; y < BOARD_SIZE; y++)
-                board[y][x] = 0;
-        }
+static void placePiece(void)
+{
+    if (gameOver || selectedPiece < 0 ||
+        selectedPiece >= PIECE_COUNT)
+        return;
+
+    if (!canPlace(selectedPiece, cursorX, cursorY))
+        return;
+
+    Piece *p = &pieces[selectedPiece];
+
+    for (int i = 0; i < p->count; i++) {
+        int x = cursorX + p->x[i];
+        int y = cursorY + p->y[i];
+
+        board[y][x] = true;
     }
 
-    score += cleared * 10;
+    score += p->count;
+    p->count = 0;
+
+    int lines = clearLines();
+    score += lines * 10;
 
     if (score > bestScore)
         bestScore = score;
-}
-
-void placePiece(void)
-{
-    Piece *piece = &pieces[selectedPiece];
-
-    if (piece->count == 0)
-        return;
-
-    if (!canPlace(piece, cursorX, cursorY))
-        return;
-
-    for (int i = 0; i < piece->count; i++)
-    {
-        int x = cursorX + piece->x[i];
-        int y = cursorY + piece->y[i];
-
-        board[y][x] = 1;
-    }
-
-    score += piece->count;
-
-    pieces[selectedPiece].count = 0;
-
-    clearLines();
 
     bool allUsed = true;
 
-    for (int i = 0; i < PIECE_COUNT; i++)
-    {
+    for (int i = 0; i < PIECE_COUNT; i++) {
         if (pieces[i].count > 0)
             allUsed = false;
     }
 
     if (allUsed)
-    {
         generatePieces();
-    }
 
     if (!hasMoves())
         gameOver = true;
 }
 
-void drawGame(void)
+static void restartGame(void)
 {
-    consoleClear();
-    printf("          BLOCK BLAST 3DS\n");
-    printf("================================\n");
-
-    printf(" SCORE: %-6d BEST: %-6d\n\n", score, bestScore);
-
-    printf("       1 2 3 4 5 6 7 8\n");
-
-    printf("     +-----------------+\n");
-
-    for (int y = 0; y < BOARD_SIZE; y++)
-    {
-        printf("  %d  |", y + 1);
-
-        for (int x = 0; x < BOARD_SIZE; x++)
-        {
-            char cell = board[y][x] ? '#' : '.';
-
-            if (x == cursorX && y == cursorY)
-            {
-                if (board[y][x])
-                    printf(" X");
-                else
-                    printf(" @");
-            }
-            else
-            {
-                printf(" %c", cell);
-            }
+    for (int y = 0; y < BOARD_SIZE; y++) {
+        for (int x = 0; x < BOARD_SIZE; x++) {
+            board[y][x] = false;
         }
-
-        printf(" |\n");
-    }
-
-    printf("     +-----------------+\n\n");
-
-    printf(" PIECES:\n");
-
-    for (int i = 0; i < PIECE_COUNT; i++)
-    {
-        printf("%c %d: ",
-            i == selectedPiece ? '>' : ' ',
-            i + 1);
-
-        if (pieces[i].count == 0)
-        {
-            printf("USED\n");
-        }
-        else
-        {
-            printf("%s\n", pieces[i].name);
-        }
-    }
-
-    printf("\n");
-    printf(" D-PAD: Move cursor\n");
-    printf(" L/R: Select piece\n");
-    printf(" A: Place piece\n");
-    printf(" START: Restart\n");
-
-    if (gameOver)
-    {
-        printf("\n");
-        printf("      GAME OVER!\n");
-        printf("   Press START to retry.\n");
-    }
-}
-
-void restartGame(void)
-{
-    for (int y = 0; y < BOARD_SIZE; y++)
-    {
-        for (int x = 0; x < BOARD_SIZE; x++)
-            board[y][x] = 0;
     }
 
     score = 0;
@@ -278,56 +238,198 @@ void restartGame(void)
     generatePieces();
 }
 
+static void drawBoard(void)
+{
+    for (int y = 0; y < BOARD_SIZE; y++) {
+        for (int x = 0; x < BOARD_SIZE; x++) {
+            float px = BOARD_X + x * (CELL_SIZE + CELL_GAP);
+            float py = BOARD_Y + y * (CELL_SIZE + CELL_GAP);
+
+            drawRect(px, py, CELL_SIZE, CELL_SIZE, COLOR_GRID);
+
+            if (board[y][x]) {
+                drawRect(px + 1, py + 1,
+                         CELL_SIZE - 2, CELL_SIZE - 2,
+                         COLOR_BLOCK);
+            }
+
+            if (x == cursorX && y == cursorY) {
+                drawRect(px, py, CELL_SIZE, 2, COLOR_CURSOR);
+                drawRect(px, py + CELL_SIZE - 2,
+                         CELL_SIZE, 2, COLOR_CURSOR);
+                drawRect(px, py, 2, CELL_SIZE, COLOR_CURSOR);
+                drawRect(px + CELL_SIZE - 2, py,
+                         2, CELL_SIZE, COLOR_CURSOR);
+            }
+        }
+    }
+
+    // Preview the currently selected piece at the cursor.
+    if (!gameOver &&
+        selectedPiece >= 0 &&
+        selectedPiece < PIECE_COUNT &&
+        canPlace(selectedPiece, cursorX, cursorY)) {
+
+        Piece *p = &pieces[selectedPiece];
+
+        for (int i = 0; i < p->count; i++) {
+            int x = cursorX + p->x[i];
+            int y = cursorY + p->y[i];
+
+            float px = BOARD_X + x * (CELL_SIZE + CELL_GAP);
+            float py = BOARD_Y + y * (CELL_SIZE + CELL_GAP);
+
+            drawRect(px + 2, py + 2,
+                     CELL_SIZE - 4, CELL_SIZE - 4,
+                     COLOR_CURSOR);
+        }
+    }
+}
+
+static void drawPieces(void)
+{
+    for (int i = 0; i < PIECE_COUNT; i++) {
+        float slotX = 13 + i * 103;
+
+        if (i == selectedPiece)
+            drawRect(slotX - 5, 207, 94, 29, COLOR_SELECTED);
+
+        if (pieces[i].count == 0)
+            continue;
+
+        Piece *p = &pieces[i];
+
+        for (int j = 0; j < p->count; j++) {
+            float px = slotX + p->x[j] * 9;
+            float py = 216 + p->y[j] * 9;
+
+            drawRect(px, py, 7, 7, COLOR_BLOCK);
+        }
+    }
+}
+
+static void drawGame(void)
+{
+    C2D_TargetClear(
+        C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT),
+        COLOR_BG
+    );
+
+    // Text buffer is rebuilt each frame.
+    C2D_TextBufClear(textBuffer);
+
+    drawText("BLOCK BLAST", 10, 4, 0.48f, COLOR_TEXT);
+
+    char scoreText[40];
+    snprintf(scoreText, sizeof(scoreText),
+             "SCORE %d", score);
+    drawText(scoreText, 10, 22, 0.34f, COLOR_MUTED);
+
+    char bestText[40];
+    snprintf(bestText, sizeof(bestText),
+             "BEST %d", bestScore);
+    drawText(bestText, 205, 22, 0.34f, COLOR_MUTED);
+
+    drawBoard();
+
+    drawText("PIECES", 10, 194, 0.32f, COLOR_MUTED);
+    drawPieces();
+
+    if (gameOver) {
+        drawRect(48, 100, 224, 48, COLOR_SELECTED);
+        drawText("GAME OVER", 105, 108, 0.48f, COLOR_TEXT);
+        drawText("PRESS START TO RESTART",
+                 70, 128, 0.30f, COLOR_TEXT);
+    }
+
+    drawText("D-PAD: MOVE   L/R: SELECT   A: PLACE",
+             9, 238, 0.25f, COLOR_MUTED);
+}
+
 int main(void)
 {
-    gfxInitDefault();
-    consoleInit(GFX_BOTTOM, NULL);
-
     srand((unsigned int)time(NULL));
 
-    generatePieces();
+    gfxInitDefault();
 
-    while (aptMainLoop())
-    {
+    C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
+    C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
+    C2D_Prepare();
+
+    C3D_RenderTarget *bottom =
+        C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
+
+    textBuffer = C2D_TextBufNew(1024);
+
+    restartGame();
+
+    while (aptMainLoop()) {
         hidScanInput();
 
-        u32 keys = hidKeysDown();
+        u32 kDown = hidKeysDown();
 
-        if (keys & KEY_START)
-        {
+        if (kDown & KEY_START) {
             restartGame();
         }
-        else if (!gameOver)
-        {
-            if ((keys & KEY_UP) && cursorY > 0)
+
+        if (!gameOver) {
+            if (kDown & KEY_DUP)
                 cursorY--;
 
-            if ((keys & KEY_DOWN) && cursorY < BOARD_SIZE - 1)
+            if (kDown & KEY_DDOWN)
                 cursorY++;
 
-            if ((keys & KEY_LEFT) && cursorX > 0)
+            if (kDown & KEY_DLEFT)
                 cursorX--;
 
-            if ((keys & KEY_RIGHT) && cursorX < BOARD_SIZE - 1)
+            if (kDown & KEY_DRIGHT)
                 cursorX++;
 
-            if (keys & KEY_L)
-                selectedPiece = (selectedPiece + PIECE_COUNT - 1) % PIECE_COUNT;
+            if (cursorX < 0)
+                cursorX = 0;
 
-            if (keys & KEY_R)
-                selectedPiece = (selectedPiece + 1) % PIECE_COUNT;
+            if (cursorX >= BOARD_SIZE)
+                cursorX = BOARD_SIZE - 1;
 
-            if (keys & KEY_A)
+            if (cursorY < 0)
+                cursorY = 0;
+
+            if (cursorY >= BOARD_SIZE)
+                cursorY = BOARD_SIZE - 1;
+
+            if (kDown & KEY_L) {
+                selectedPiece--;
+
+                if (selectedPiece < 0)
+                    selectedPiece = PIECE_COUNT - 1;
+            }
+
+            if (kDown & KEY_R) {
+                selectedPiece++;
+
+                if (selectedPiece >= PIECE_COUNT)
+                    selectedPiece = 0;
+            }
+
+            if (kDown & KEY_A)
                 placePiece();
         }
 
-       drawGame();
+        C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
 
-gfxFlushBuffers();
-gfxSwapBuffers();
-gspWaitForVBlank();
+        C2D_TargetClear(bottom, COLOR_BG);
+        C2D_SceneBegin(bottom);
+
+        // drawGame uses the bottom-screen target.
+        drawGame();
+
+        C3D_FrameEnd(0);
     }
 
+    C2D_TextBufDelete(textBuffer);
+    C2D_Fini();
+    C3D_Fini();
     gfxExit();
+
     return 0;
 }
