@@ -47,7 +47,9 @@ static int dragBoardY = 0;
 static int dragTouchX = 0;
 static int dragTouchY = 0;
 static C2D_TextBuf textBuffer;
-
+static int placeAnim[BOARD_SIZE][BOARD_SIZE] = {0};
+static int clearAnim[BOARD_SIZE][BOARD_SIZE] = {0};
+static int scoreAnim = 0;
 #define COLOR_BG       C2D_Color32(17, 23, 38, 255)
 #define COLOR_GRID     C2D_Color32(42, 53, 73, 255)
 #define COLOR_BLOCK    C2D_Color32(65, 185, 220, 255)
@@ -55,6 +57,7 @@ static C2D_TextBuf textBuffer;
 #define COLOR_TEXT     C2D_Color32(245, 247, 255, 255)
 #define COLOR_MUTED    C2D_Color32(150, 165, 190, 255)
 #define COLOR_SELECTED C2D_Color32(48, 75, 105, 255)
+#define COLOR_FLASH C2D_Color32(255, 245, 160, 255)
 static u32 getPieceColor(int color)
 {
     switch (color) {
@@ -194,8 +197,11 @@ static int clearLines(void)
 
     for (int y = 0; y < BOARD_SIZE; y++) {
         for (int x = 0; x < BOARD_SIZE; x++) {
-            if (fullRows[y] || fullCols[x])
-                board[y][x] = false;
+            if (fullRows[y] || fullCols[x]) {
+    board[y][x] = 0;
+    placeAnim[y][x] = 0;
+clearAnim[y][x] = 0;
+}
         }
     }
 
@@ -217,10 +223,12 @@ static void placePiece(void)
         int x = cursorX + p->x[i];
         int y = cursorY + p->y[i];
 
-    board[y][x] = p->color + 1;
+  board[y][x] = p->color + 1;
+placeAnim[y][x] = 8;
     }
 
     score += p->count;
+    scoreAnim = 12;
     p->count = 0;
 
     int lines = clearLines();
@@ -250,7 +258,7 @@ static void restartGame(void)
          board[y][x] = 0;
         }
     }
-
+scoreAnim = 0;
     score = 0;
     cursorX = 0;
     cursorY = 0;
@@ -269,9 +277,29 @@ static void drawBoard(void)
             drawRect(px, py, CELL_SIZE, CELL_SIZE, COLOR_GRID);
 
             if (board[y][x] > 0) {
-    drawRect(px + 1, py + 1,
-             CELL_SIZE - 2, CELL_SIZE - 2,
+    float scale = 1.0f;
+
+    if (placeAnim[y][x] > 0) {
+        scale = 0.65f +
+            0.35f * (8 - placeAnim[y][x]) / 8.0f;
+    }
+
+    float size = (CELL_SIZE - 2) * scale;
+    float offset = (CELL_SIZE - size) / 2.0f;
+
+    drawRect(px + offset, py + offset,
+             size, size,
              getPieceColor(board[y][x] - 1));
+}
+
+if (clearAnim[y][x] > 0) {
+    float size = (CELL_SIZE - 2) *
+        (clearAnim[y][x] / 12.0f);
+
+    float offset = (CELL_SIZE - size) / 2.0f;
+
+    drawRect(px + offset, py + offset,
+             size, size, COLOR_FLASH);
 }
 
             if (x == cursorX && y == cursorY) {
@@ -346,7 +374,14 @@ static void drawGame(void)
     char scoreText[40];
     snprintf(scoreText, sizeof(scoreText),
              "SCORE %d", score);
-    drawText(scoreText, 10, 22, 0.34f, COLOR_MUTED);
+    float scoreScale = 0.34f;
+
+if (scoreAnim > 0)
+    scoreScale = 0.34f + 0.10f *
+        (scoreAnim / 12.0f);
+
+drawText(scoreText, 10, 22,
+         scoreScale, COLOR_MUTED);
 
     char bestText[40];
     snprintf(bestText, sizeof(bestText),
@@ -368,7 +403,21 @@ static void drawGame(void)
     drawText("D-PAD: MOVE   L/R: SELECT   A: PLACE",
              9, 238, 0.25f, COLOR_MUTED);
 }
+static void updateAnimations(void)
+{
+    for (int y = 0; y < BOARD_SIZE; y++) {
+        for (int x = 0; x < BOARD_SIZE; x++) {
+            if (placeAnim[y][x] > 0)
+                placeAnim[y][x]--;
 
+            if (clearAnim[y][x] > 0)
+                clearAnim[y][x]--;
+        }
+    }
+
+    if (scoreAnim > 0)
+        scoreAnim--;
+}
 
 int main(void)
 {
@@ -532,7 +581,7 @@ int main(void)
             if (kDown & KEY_A)
                 placePiece();
         }
-
+updateAnimations();
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
 
         C2D_TargetClear(bottom, COLOR_BG);
