@@ -37,13 +37,13 @@ static bool gameOver = false;
 
 static C2D_TextBuf textBuffer;
 
-static const u32 COLOR_BG = C2D_Color32(17, 23, 38, 255);
-static const u32 COLOR_GRID = C2D_Color32(42, 53, 73, 255);
-static const u32 COLOR_BLOCK = C2D_Color32(65, 185, 220, 255);
-static const u32 COLOR_CURSOR = C2D_Color32(255, 220, 95, 255);
-static const u32 COLOR_TEXT = C2D_Color32(245, 247, 255, 255);
-static const u32 COLOR_MUTED = C2D_Color32(150, 165, 190, 255);
-static const u32 COLOR_SELECTED = C2D_Color32(48, 75, 105, 255);
+#define COLOR_BG       C2D_Color32(17, 23, 38, 255)
+#define COLOR_GRID     C2D_Color32(42, 53, 73, 255)
+#define COLOR_BLOCK    C2D_Color32(65, 185, 220, 255)
+#define COLOR_CURSOR   C2D_Color32(255, 220, 95, 255)
+#define COLOR_TEXT     C2D_Color32(245, 247, 255, 255)
+#define COLOR_MUTED    C2D_Color32(150, 165, 190, 255)
+#define COLOR_SELECTED C2D_Color32(48, 75, 105, 255)
 
 static const Shape shapes[] = {
     {1, {0}, {0}},
@@ -310,11 +310,7 @@ static void drawPieces(void)
 
 static void drawGame(void)
 {
-    C2D_TargetClear(
-        C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT),
-        COLOR_BG
-    );
-
+   
     // Text buffer is rebuilt each frame.
     C2D_TextBufClear(textBuffer);
 
