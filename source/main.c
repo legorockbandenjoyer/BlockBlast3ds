@@ -109,6 +109,27 @@ static void drawText(const char *str, float x, float y,
 }
 
 static void drawRect(float x, float y, float w, float h, u32 color)
+static void drawBlock(float x, float y,
+                      float w, float h, u32 color)
+{
+    // Shadow
+    drawRect(x + 1, y + 2, w, h,
+             C2D_Color32(5, 9, 20, 180));
+
+    // Main block
+    drawRect(x, y, w, h, color);
+
+    // Top highlight
+    drawRect(x + 1, y + 1, w - 2, 2,
+             C2D_Color32(255, 255, 255, 100));
+
+    // Left highlight
+    drawRect(x + 1, y + 1, 2, h - 2,
+             C2D_Color32(255, 255, 255, 65));
+
+    // Bottom shadow
+    drawRect(x + 1, y + h - 3, w - 2, 2,
+             C2D_Color32(0, 0, 0, 65));
 {
     C2D_DrawRectangle(
         x, y, 0.4f, w, h,
@@ -296,9 +317,9 @@ static void drawBoard(void)
     float size = (CELL_SIZE - 2) * scale;
     float offset = (CELL_SIZE - size) / 2.0f;
 
-    drawRect(px + offset, py + offset,
-             size, size,
-             getPieceColor(board[y][x] - 1));
+    drawBlock(px + offset, py + offset,
+          size, size,
+          getPieceColor(board[y][x] - 1));
 }
 
 if (clearAnim[y][x] > 0) {
@@ -339,9 +360,9 @@ if (showPreview) {
         float px = BOARD_X + x * (CELL_SIZE + CELL_GAP);
         float py = BOARD_Y + y * (CELL_SIZE + CELL_GAP);
 
-        drawRect(px + 2, py + 2,
-                 CELL_SIZE - 4, CELL_SIZE - 4,
-getPieceColor(p->color));
+        drawBlock(px + 2, py + 2,
+          CELL_SIZE - 4, CELL_SIZE - 4,
+          getPieceColor(p->color));
     }
 }
 }
@@ -364,7 +385,7 @@ static void drawPieces(void)
             float px = slotX + p->x[j] * 13;
             float py = 199 + p->y[j] * 13;
 
-            drawRect(px, py, 11, 11, getPieceColor(p->color));
+            drawBlock(px, py, 11, 11, getPieceColor(p->color));
         }
     }
 }
