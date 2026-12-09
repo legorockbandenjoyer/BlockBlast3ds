@@ -299,7 +299,6 @@ if (showPreview) {
 }
 
 static void drawPieces(void)
-static void drawPieces(void)
 {
     for (int i = 0; i < PIECE_COUNT; i++) {
         float slotX = 13 + i * 103;
@@ -342,7 +341,7 @@ static void drawGame(void)
 
     drawBoard();
 
-    drawText("PIECES", 10, 194, 0.32f, COLOR_MUTED);
+ drawText("PIECES", 10, 190, 0.32f, COLOR_MUTED);
     drawPieces();
 
     if (gameOver) {
