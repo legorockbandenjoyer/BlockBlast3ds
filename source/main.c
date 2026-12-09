@@ -200,7 +200,7 @@ static int clearLines(void)
             if (fullRows[y] || fullCols[x]) {
     board[y][x] = 0;
     placeAnim[y][x] = 0;
-clearAnim[y][x] = 0;
+clearAnim[y][x] = 30;
 }
         }
     }
@@ -224,7 +224,7 @@ static void placePiece(void)
         int y = cursorY + p->y[i];
 
   board[y][x] = p->color + 1;
-placeAnim[y][x] = 8;
+placeAnim[y][x] = 20;
     }
 
     score += p->count;
@@ -280,8 +280,8 @@ static void drawBoard(void)
     float scale = 1.0f;
 
     if (placeAnim[y][x] > 0) {
-        scale = 0.65f +
-            0.35f * (8 - placeAnim[y][x]) / 8.0f;
+        scale = 0.35f +
+    0.65f * (20 - placeAnim[y][x]) / 20.0f;
     }
 
     float size = (CELL_SIZE - 2) * scale;
@@ -293,12 +293,9 @@ static void drawBoard(void)
 }
 
 if (clearAnim[y][x] > 0) {
-    float size = (CELL_SIZE - 2) *
-        (clearAnim[y][x] / 12.0f);
+    float size = CELL_SIZE - 2;
 
-    float offset = (CELL_SIZE - size) / 2.0f;
-
-    drawRect(px + offset, py + offset,
+    drawRect(px + 1, py + 1,
              size, size, COLOR_FLASH);
 }
 
